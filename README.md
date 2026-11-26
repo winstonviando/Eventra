@@ -1,1 +1,1 @@
-# event-ticketing-system
+# Eventra: Event Management System
