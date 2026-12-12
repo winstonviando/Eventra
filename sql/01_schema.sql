@@ -6,13 +6,6 @@
 --              prefixed alphanumeric VARCHAR IDs, UNIQUE constraints, and ON DELETE rules.
 -- ============================================================================
 
-DROP DATABASE IF EXISTS eventra;
-CREATE DATABASE eventra
-    CHARACTER SET utf8mb4
-    COLLATE utf8mb4_unicode_ci;
-
-USE eventra;
-
 -- ----------------------------------------------------------------------------
 -- 1. Account Superclass & Role Subclasses (ISA Hierarchy)
 -- ----------------------------------------------------------------------------
