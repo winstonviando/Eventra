@@ -1,0 +1,74 @@
+{% extends "core/base.html" %}
+{% block title %}Browse Events{% endblock %}
+{% block content %}
+<style>
+  .be-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:0 0 24px;padding:16px;border:1px solid #ddd;border-radius:8px}
+  .be-filters label{display:flex;flex-direction:column;font-size:13px;gap:4px}
+  .be-filters select,.be-filters input{padding:6px 8px;border:1px solid #bbb;border-radius:6px;font:inherit}
+  .be-filters button,.be-filters a.reset{padding:7px 14px;border-radius:6px;border:1px solid #333;background:#222;color:#fff;font:inherit;cursor:pointer;text-decoration:none}
+  .be-filters a.reset{background:#fff;color:#222}
+  .be-event{border:1px solid #ddd;border-radius:10px;padding:18px;margin-bottom:18px}
+  .be-event h2{margin:0 0 4px;font-size:20px}
+  .be-meta{color:#555;font-size:14px;margin-bottom:10px}
+  .be-tag{display:inline-block;padding:2px 8px;border-radius:999px;background:#eef;font-size:12px;margin-right:6px}
+  .be-event table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+  .be-event th,.be-event td{text-align:left;padding:7px 8px;border-top:1px solid #eee}
+  .be-event td.num,.be-event th.num{text-align:right}
+  .be-ok{color:#1a7f37}.be-low{color:#b35900;font-weight:600}.be-out{color:#b42318;font-weight:600}
+  .be-msg{padding:10px 14px;border-radius:8px;background:#e8f5e9;margin-bottom:16px}
+  .be-actions{margin-bottom:16px}
+</style>
+
+<h1>Browse Events</h1>
+
+{% for m in messages %}<div class="be-msg">{{ m }}</div>{% endfor %}
+
+<div class="be-actions"><a href="{% url 'create_event' %}">+ Create a new event</a></div>
+
+<form method="get" class="be-filters">
+  <label>Category
+    <select name="category">
+      <option value="">All categories</option>
+      {% for c in categories %}
+        <option value="{{ c.id }}" {% if selected_category == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>From date <input type="date" name="date_from" value="{{ date_from }}"></label>
+  <label>To date <input type="date" name="date_to" value="{{ date_to }}"></label>
+  <button type="submit">Filter</button>
+  <a class="reset" href="{% url 'browse_events' %}">Reset</a>
+</form>
+
+{% for e in events %}
+  <div class="be-event">
+    <h2>{{ e.title }}</h2>
+    <div class="be-meta">
+      <span class="be-tag">{{ e.category }}</span>
+      {{ e.start|date:"D, d M Y H:i" }} &ndash; {{ e.end|date:"H:i" }}
+      {% if e.venue %} &middot; {{ e.venue }}, {{ e.city }}{% endif %}
+    </div>
+    {% if e.description %}<div>{{ e.description }}</div>{% endif %}
+    <table>
+      <thead><tr><th>Ticket type</th><th>Section</th><th class="num">Price (IDR)</th><th class="num">Remaining</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for t in e.tickets %}
+        <tr>
+          <td>{{ t.name }}</td>
+          <td>{{ t.section|default:"General admission" }}</td>
+          <td class="num">{{ t.price|floatformat:0 }}</td>
+          <td class="num">{{ t.remaining }} / {{ t.quota }}</td>
+          <td>
+            {% if t.sold_out %}<span class="be-out">Sold out</span>
+            {% elif t.low %}<span class="be-low">Almost sold out</span>
+            {% else %}<span class="be-ok">Available</span>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% empty %}
+  <p>No events match your filters.</p>
+{% endfor %}
+{% endblock %}
