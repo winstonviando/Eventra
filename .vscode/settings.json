@@ -14,5 +14,6 @@
       "database": "eventra",
       "username": "root"
     }
-  ]
+  ],
+  "python.terminal.useEnvFile": true
 }
