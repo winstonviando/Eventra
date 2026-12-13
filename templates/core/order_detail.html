@@ -1,0 +1,103 @@
+{% extends "core/base.html" %}
+{% block title %}Order {{ order.order_id }}{% endblock %}
+{% block content %}
+<style>
+  .od-box{border:1px solid #ddd;border-radius:10px;padding:20px;background:#fff;max-width:720px;margin-bottom:18px}
+  .od-box h2{margin:0 0 10px;font-size:18px}
+  .od-box table{width:100%;border-collapse:collapse;font-size:14px}
+  .od-box th,.od-box td{text-align:left;padding:7px 8px;border-top:1px solid #eee}
+  .od-box td.num,.od-box th.num{text-align:right}
+  .od-status{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#eee}
+  .od-PENDING{background:#fff3cd;color:#7a5b00}
+  .od-PAID,.od-VALID,.od-SUCCESS{background:#e8f5e9;color:#1a7f37}
+  .od-CANCELLED,.od-FAILED,.od-EXPIRED,.od-REFUNDED{background:#fdecea;color:#8a1c12}
+  .od-USED{background:#e3e8ff;color:#2a3a9c}
+  .od-msg{padding:10px 14px;border-radius:8px;margin-bottom:16px;max-width:720px}
+  .od-msg.success{background:#e8f5e9}
+  .od-msg.error{background:#fdecea;color:#8a1c12}
+  .od-actions{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+  .od-actions label{display:flex;flex-direction:column;font-size:13px;gap:4px}
+  .od-actions select{padding:8px;border:1px solid #bbb;border-radius:6px;font:inherit}
+  .od-btn{padding:9px 18px;border-radius:6px;border:1px solid #333;background:#222;color:#fff;font:inherit;cursor:pointer}
+  .od-btn.secondary{background:#fff;color:#8a1c12;border-color:#8a1c12}
+  .od-code{font-family:ui-monospace,Consolas,monospace;font-weight:600}
+</style>
+
+<h1>Order {{ order.order_id }} <span class="od-status od-{{ order.status }}">{{ order.status }}</span></h1>
+
+{% for m in messages %}<div class="od-msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+
+<div class="od-box">
+  <h2>Order summary</h2>
+  <div>{{ order.customer }} &middot; {{ order.email }} &middot; placed {{ order.order_date|date:"d M Y H:i" }}</div>
+  <table>
+    <thead><tr><th>Event</th><th>Ticket type</th><th class="num">Qty</th><th class="num">Unit price (IDR)</th><th class="num">Subtotal (IDR)</th></tr></thead>
+    <tbody>
+    {% for i in order.items %}
+      <tr>
+        <td>{{ i.title }}<br><small>{{ i.start_date|date:"D, d M Y H:i" }}</small></td>
+        <td>{{ i.type_name }}</td>
+        <td class="num">{{ i.quantity }}</td>
+        <td class="num">{{ i.unit_price|floatformat:'0g' }}</td>
+        <td class="num">{% widthratio i.quantity 1 i.unit_price as sub %}{{ sub|floatformat:'0g' }}</td>
+      </tr>
+    {% endfor %}
+      <tr><td colspan="4" class="num"><strong>Total</strong></td><td class="num"><strong>{{ order.total|floatformat:'0g' }}</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+
+{% if order.status == "PENDING" %}
+<div class="od-box">
+  <h2>Step 2 of 2: confirm payment</h2>
+  <form method="post" class="od-actions">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="pay">
+    <label>Payment method
+      <select name="method" required>
+        {% for m in payment_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="od-btn">Pay IDR {{ order.total|floatformat:'0g' }}</button>
+  </form>
+  <form method="post" style="margin-top:12px">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="cancel">
+    <button type="submit" class="od-btn secondary">Cancel this order</button>
+  </form>
+</div>
+{% endif %}
+
+{% if order.payment %}
+<div class="od-box">
+  <h2>Payment</h2>
+  <div>
+    <span class="od-status od-{{ order.payment.status }}">{{ order.payment.status }}</span>
+    {{ order.payment.method }} &middot; IDR {{ order.payment.amount|floatformat:'0g' }}
+    {% if order.payment.ref %}&middot; ref <span class="od-code">{{ order.payment.ref }}</span>{% endif %}
+    {% if order.payment.paid_at %}&middot; paid {{ order.payment.paid_at|date:"d M Y H:i" }}{% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if order.tickets %}
+<div class="od-box">
+  <h2>Tickets</h2>
+  <table>
+    <thead><tr><th>Ticket code</th><th>Attendee</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for t in order.tickets %}
+      <tr>
+        <td class="od-code">{{ t.code }}</td>
+        <td>{{ t.attendee }}</td>
+        <td><span class="od-status od-{{ t.status }}">{{ t.status }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p style="font-size:13px;color:#555">Show the ticket code at the gate. Each code works once.</p>
+</div>
+{% endif %}
+
+<p><a href="{% url 'checkout' %}">&larr; Buy more tickets</a></p>
+{% endblock %}

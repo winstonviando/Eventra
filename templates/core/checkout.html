@@ -1,0 +1,56 @@
+{% extends "core/base.html" %}
+{% block title %}Checkout{% endblock %}
+{% block content %}
+<style>
+  .co-box{border:1px solid #ddd;border-radius:10px;padding:20px;background:#fff;max-width:640px}
+  .co-box label{display:flex;flex-direction:column;font-size:13px;gap:4px;margin-bottom:14px}
+  .co-box select,.co-box input{padding:8px;border:1px solid #bbb;border-radius:6px;font:inherit}
+  .co-box button{padding:9px 18px;border-radius:6px;border:1px solid #333;background:#222;color:#fff;font:inherit;cursor:pointer}
+  .co-msg{padding:10px 14px;border-radius:8px;margin-bottom:16px;max-width:640px}
+  .co-msg.success{background:#e8f5e9}
+  .co-msg.error{background:#fdecea;color:#8a1c12}
+  .co-hint{color:#555;font-size:13px;margin:0 0 16px}
+</style>
+
+<h1>Buy tickets</h1>
+
+{% for m in messages %}<div class="co-msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+
+<p class="co-hint">Step 1 of 2: choose what to buy. The order is held for you (status PENDING) until you confirm payment on the next page.</p>
+
+<form method="post" class="co-box">
+  {% csrf_token %}
+  <label>Customer
+    <select name="customer" required>
+      <option value="">Select a customer</option>
+      {% for c in customers %}
+        <option value="{{ c.id }}" {% if selected.customer == c.id %}selected{% endif %}>{{ c.name }} ({{ c.email }})</option>
+      {% endfor %}
+    </select>
+  </label>
+
+  <label>Event and ticket type
+    <select name="type_id" required>
+      <option value="">Select a ticket type</option>
+      {% for ev in events %}
+        <optgroup label="{{ ev.title }} &ndash; {{ ev.start|date:'d M Y H:i' }}{% if ev.venue %} &ndash; {{ ev.venue }}{% endif %}">
+          {% for t in ev.types %}
+            <option value="{{ t.id }}" {% if t.remaining == 0 %}disabled{% endif %} {% if selected.type_id == t.id %}selected{% endif %}>
+              {{ t.name }}{% if t.section and t.section != t.name %} ({{ t.section }}){% endif %} &ndash; IDR {{ t.price|floatformat:'0g' }}
+              &ndash; {% if t.remaining == 0 %}SOLD OUT{% else %}{{ t.remaining }} left, max {{ t.max_per_user }} per customer{% endif %}
+            </option>
+          {% endfor %}
+        </optgroup>
+      {% empty %}
+        <option value="" disabled>No events are on sale right now</option>
+      {% endfor %}
+    </select>
+  </label>
+
+  <label>Quantity
+    <input type="number" name="quantity" min="1" value="{{ selected.quantity }}" required>
+  </label>
+
+  <button type="submit">Create order</button>
+</form>
+{% endblock %}
