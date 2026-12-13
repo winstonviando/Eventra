@@ -202,6 +202,8 @@ def create_event(request):
         errors.append("Start and end date/time are required.")
     elif end < start:
         errors.append("End date/time cannot be before the start.")
+    elif start < datetime.now():
+        errors.append("The event cannot start in the past.")
 
     section_venue = {str(s["id"]): str(s["venue_id"]) for s in ctx["sections"]}
     clean_tiers, seen = [], set()
@@ -245,6 +247,8 @@ def create_event(request):
         sale_end = _parse_dt(t["sale_end"]) or end
         if sale_end and sale_end < sale_start:
             errors.append(f"{label}: sales must end after they start.")
+        if sale_end and end and sale_end > end:
+            errors.append(f"{label}: ticket sales cannot end after the event ends.")
         clean_tiers.append((t["name"], section_id, price, quota, sale_start, sale_end, max_pu))
 
     if errors:
@@ -265,6 +269,12 @@ def create_event(request):
                 "saleEnd, maxPerUser) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                 [type_id, event_id, section_id, name, price, quota, s_start, s_end, max_pu])
 
+    opens_later = [t[0] for t in clean_tiers if t[4] > datetime.now()]
+    if opens_later and form["status"] == "PUBLISHED":
+        messages.warning(
+            request,
+            "Sales for " + ", ".join(opens_later) + " have not started yet, so they will not "
+            "appear in checkout until the sales start time.")
     if form["status"] == "PUBLISHED":
         messages.success(request, f'Event "{form["title"]}" was created and is now visible to customers.')
     else:

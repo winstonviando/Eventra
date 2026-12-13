@@ -59,7 +59,11 @@ DATABASES = {
         "PASSWORD": os.getenv("MYSQL_PASSWORD", ""),
         "HOST": os.getenv("MYSQL_HOST", "127.0.0.1"),
         "PORT": os.getenv("MYSQL_PORT", "3306"),
-        "OPTIONS": {"charset": "utf8mb4"},
+        "OPTIONS": {
+            "charset": "utf8mb4",
+            # Make MySQL's NOW() match Django's TIME_ZONE so sale windows work on any machine.
+            "init_command": "SET time_zone = '+07:00'",
+        },
     }
 }
 
