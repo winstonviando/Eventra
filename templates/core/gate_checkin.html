@@ -1,0 +1,63 @@
+{% extends "core/base.html" %}
+{% block title %}Gate check-in{% endblock %}
+{% block content %}
+<style>
+  .gt-box{border:1px solid #ddd;border-radius:10px;padding:20px;background:#fff;max-width:640px;margin-bottom:18px}
+  .gt-box label{display:flex;flex-direction:column;font-size:13px;gap:4px;margin-bottom:14px}
+  .gt-box select,.gt-box input{padding:10px;border:1px solid #bbb;border-radius:6px;font:inherit}
+  .gt-box input[name=code]{font-family:ui-monospace,Consolas,monospace;font-size:18px;letter-spacing:.5px}
+  .gt-btn{padding:10px 20px;border-radius:6px;border:1px solid #333;background:#222;color:#fff;font:inherit;cursor:pointer}
+  .gt-result{max-width:640px;border-radius:10px;padding:16px 20px;margin-bottom:18px;border:2px solid}
+  .gt-result strong{display:block;font-size:22px;margin-bottom:4px}
+  .gt-result.success{background:#e8f5e9;border-color:#1a7f37;color:#14532d}
+  .gt-result.error{background:#fdecea;border-color:#b42318;color:#7a1710}
+  .gt-recent{width:100%;border-collapse:collapse;font-size:14px}
+  .gt-recent th,.gt-recent td{text-align:left;padding:7px 8px;border-top:1px solid #eee}
+  .gt-code{font-family:ui-monospace,Consolas,monospace;font-weight:600}
+</style>
+
+<h1>Gate check-in</h1>
+
+{% for m in messages %}
+  <div class="gt-result {{ m.tags }}">
+    <strong>{% if m.level_tag == "success" %}&#10004; ACCEPTED{% else %}&#10008; REJECTED{% endif %}</strong>
+    {{ m }}
+  </div>
+{% endfor %}
+
+<form method="post" class="gt-box">
+  {% csrf_token %}
+  <label>Gate staff
+    <select name="staff" required>
+      <option value="">Select staff member</option>
+      {% for s in staff_list %}
+        <option value="{{ s.id }}" {% if selected_staff == s.id %}selected{% endif %}>{{ s.name }} &ndash; {{ s.role }} ({{ s.organizer }})</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Ticket code
+    <input type="text" name="code" placeholder="e.g. EVT001-1A2B3C4D" autocomplete="off" autofocus required>
+  </label>
+  <button type="submit" class="gt-btn">Check in</button>
+</form>
+
+<div class="gt-box">
+  <h2 style="margin:0 0 10px;font-size:18px">Latest check-ins</h2>
+  <table class="gt-recent">
+    <thead><tr><th>Time</th><th>Ticket</th><th>Attendee</th><th>Event</th><th>Staff</th></tr></thead>
+    <tbody>
+    {% for r in recent %}
+      <tr>
+        <td>{{ r.time|date:"d M H:i" }}</td>
+        <td class="gt-code">{{ r.code }}</td>
+        <td>{{ r.attendee }}</td>
+        <td>{{ r.event }}</td>
+        <td>{{ r.staff }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5">No check-ins yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
