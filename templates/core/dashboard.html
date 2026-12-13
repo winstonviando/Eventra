@@ -1,0 +1,408 @@
+
+{% extends "core/base.html" %}
+
+{% block title %}Analytics Dashboard{% endblock %}
+
+{% block content %}
+
+<style>
+    .report-card {
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 24px;
+        overflow-x: auto;
+    }
+
+    .report-card h2 {
+        margin-top: 0;
+        font-size: 20px;
+    }
+
+    .report-card table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .report-card th,
+    .report-card td {
+        padding: 12px;
+        text-align: left;
+        border-bottom: 1px solid #eee;
+    }
+
+    .report-card th {
+        background: #f4f4f4;
+    }
+
+    .report-card tr:hover {
+        background: #fafafa;
+    }
+
+    .revenue {
+        color: #218838;
+        font-weight: bold;
+    }
+.summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin: 24px 0;
+}
+
+.summary-card {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    padding: 20px;
+}
+
+.summary-card h3 {
+    font-size: 14px;
+    color: #666;
+    margin: 0 0 12px;
+}
+
+.summary-card h2 {
+    font-size: 26px;
+    margin: 0;
+}
+
+@media (max-width: 768px) {
+    .summary-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}    
+</style>
+
+<h1>Analytics Dashboard</h1>
+<p>Monitor event revenue, ticket sales and attendance.</p>
+
+<div class="report-card">
+    <form method="GET" action="{% url 'dashboard' %}">
+
+        <label for="organizer">
+            <strong>Organizer:</strong>
+        </label>
+
+        <select name="organizer" id="organizer"
+                style="padding: 10px; border: 1px solid #ccc; border-radius: 6px; margin: 0 10px;">
+
+            <option value="">All organizers</option>
+
+            {% for organizer in organizers %}
+                <option value="{{ organizer.id }}"
+                    {% if selected_organizer == organizer.id %}
+                        selected
+                    {% endif %}>
+                    {{ organizer.name }}
+                </option>
+            {% endfor %}
+
+        </select>
+
+        <button type="submit"
+                style="background: #222; color: white; padding: 10px 18px; border: none; border-radius: 6px; cursor: pointer;">
+            Filter
+        </button>
+
+        <a href="{% url 'dashboard' %}"
+           style="margin-left: 10px; color: #555;">
+            Reset
+        </a>
+
+    </form>
+</div>
+
+
+<div class="summary-grid">
+
+    <div class="summary-card">
+        <h3>Total Paid Revenue</h3>
+        <h2 style="color: #218838;">
+            Rp {{ total_revenue|floatformat:"0g" }}
+        </h2>
+    </div>
+
+    <div class="summary-card">
+        <h3>Tickets Sold</h3>
+        <h2 style="color: #2563eb;">
+            {{ total_tickets }}
+        </h2>
+    </div>
+
+    <div class="summary-card">
+        <h3>Total Events</h3>
+        <h2 style="color: #7c3aed;">
+            {{ total_events }}
+        </h2>
+    </div>
+
+    <div class="summary-card">
+        <h3>Total Check-ins</h3>
+        <h2 style="color: #d97706;">
+            {{ total_checkins }}
+        </h2>
+    </div>
+
+</div>
+
+<div class="report-card">
+    <h2>Revenue by Event</h2>
+
+    {% for row in financial_summary %}
+
+    <div style="margin-bottom: 20px;">
+
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+            <span>{{ row.event_name }}</span>
+
+            <strong>
+                Rp {{ row.paid_revenue|floatformat:"0g" }}
+            </strong>
+        </div>
+
+        <div style="background: #eeeeee; height: 20px; border-radius: 5px; overflow: hidden;">
+
+            <div style="background: #218838; height: 100%; width: {{ row.bar_width|floatformat:'2u' }}%;">
+            </div>
+
+        </div>
+
+    </div>
+
+    {% empty %}
+        <p>No revenue data available.</p>
+    {% endfor %}
+
+</div>
+
+
+<div class="report-card">
+    <h2>Event Attendance Overview</h2>
+    <p>Check-in progress for each event.</p>
+
+    {% for row in attendance %}
+
+    <div style="margin-bottom: 20px;">
+
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+
+            <span>{{ row.event_name }}</span>
+
+            <strong>
+                {% if row.attendance_rate is not None %}
+                    {{ row.attendance_rate }}%
+                {% else %}
+                    N/A
+                {% endif %}
+            </strong>
+
+        </div>
+
+        <div style="background: #eeeeee; height: 20px; border-radius: 5px; overflow: hidden;">
+
+            {% if row.attendance_rate is not None %}
+
+            <div style="background: #2563eb; height: 100%; width: {{ row.attendance_rate|floatformat:'2u' }}%;">
+            </div>
+
+            {% endif %}
+
+        </div>
+
+        <p style="font-size: 13px; color: #666; margin: 6px 0;">
+
+            {% if row.tickets_sold > 0 %}
+                {{ row.checked_in }} of {{ row.tickets_sold }} checked in
+            {% else %}
+                No eligible tickets
+            {% endif %}
+
+        </p>
+
+    </div>
+
+    {% empty %}
+        <p>No attendance data available.</p>
+    {% endfor %}
+
+</div>
+
+
+<div class="report-card">
+    <h2>Ticket Sales by Section</h2>
+    <p>Monitor successfully paid ticket sales across event sections.</p>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Event</th>
+                <th>Section</th>
+                <th>Capacity</th>
+                <th>Tickets Sold</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for row in section_sales %}
+            <tr>
+                <td>{{ row.event_name }}</td>
+                <td>{{ row.section_name }}</td>
+                <td>{{ row.capacity|default_if_none:"N/A" }}</td>
+                <td>{{ row.tickets_sold }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="4">No section sales data available.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+
+<!-- Q8: Financial Summary -->
+
+<div class="report-card">
+    <h2>Financial Summary</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Event</th>
+                <th>Tickets Sold</th>
+                <th>Gross Order Value (IDR)</th>
+                <th>Paid Revenue (IDR)</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for row in financial_summary %}
+            <tr>
+                <td>{{ row.event_name }}</td>
+                <td>{{ row.tickets_sold }}</td>
+                <td>Rp {{ row.gross_sales|floatformat:0 }}</td>
+                <td class="revenue">
+                    Rp {{ row.paid_revenue|floatformat:0 }}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="4">No financial data available.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Q9: Best-Selling Ticket Types -->
+
+<div class="report-card">
+    <h2>Best-Selling Ticket Types</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Event</th>
+                <th>Ticket Type</th>
+                <th>Tickets Sold</th>
+                <th>Rank</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for row in ticket_rankings %}
+            <tr>
+                <td>{{ row.event_name }}</td>
+                <td>{{ row.ticket_type }}</td>
+                <td>{{ row.tickets_sold }}</td>
+                <td>
+                    {% if row.tickets_sold > 0 %}
+                        {{ row.sales_rank }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="4">No ticket sales available.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Q10A: Attendance Report -->
+
+<div class="report-card">
+    <h2>Event Attendance</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Event</th>
+                <th>Eligible Tickets</th>
+                <th>Checked In</th>
+                <th>Not Checked In</th>
+                <th>Attendance Rate</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for row in attendance %}
+            <tr>
+                <td>{{ row.event_name }}</td>
+                <td>{{ row.tickets_sold }}</td>
+                <td>{{ row.checked_in }}</td>
+                <td>{{ row.not_checked_in }}</td>
+                <td>
+                    {% if row.attendance_rate is not None %}
+                        {{ row.attendance_rate }}%
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5">No attendance data available.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Q10B: Staff Check-in Report -->
+
+<div class="report-card">
+    <h2>Staff Check-in Report</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Staff Name</th>
+                <th>Role</th>
+                <th>Total Check-ins</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for row in staff_checkins %}
+            <tr>
+                <td>{{ row.staff_name }}</td>
+                <td>{{ row.role }}</td>
+                <td>{{ row.total_checkins }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="3">No staff data available.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}
