@@ -1,7 +1,5 @@
 -- EVENTRA - Member 3 Queries
 
-USE eventra;
-
 -- Q8: Financial Summary per Event
 SELECT
     e.eventId,
