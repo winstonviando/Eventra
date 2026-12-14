@@ -9,6 +9,11 @@
     header.nav{background:#222;color:#fff;padding:12px 24px;display:flex;gap:20px;align-items:center}
     header.nav a{color:#fff;text-decoration:none}
     header.nav .brand{font-weight:700;font-size:18px;margin-right:12px}
+    header.nav .spacer{flex:1}
+    header.nav .who{font-size:13px;color:#ddd}
+    header.nav .badge{background:#444;border-radius:10px;padding:2px 8px;font-size:11px;margin-left:6px;letter-spacing:.3px}
+    header.nav .linkbtn{background:none;border:1px solid #777;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}
+    header.nav form{margin:0}
     main{max-width:960px;margin:24px auto;padding:0 16px}
   </style>
 </head>
@@ -16,10 +21,24 @@
   <header class="nav">
     <a class="brand" href="{% url 'browse_events' %}">Eventra</a>
     <a href="{% url 'browse_events' %}">Browse events</a>
-    <a href="{% url 'create_event' %}">Create event</a>
-    <a href="{% url 'checkout' %}">Buy tickets</a>
-    <a href="{% url 'gate_checkin' %}">Gate check-in</a>
-    <a href="{% url 'dashboard' %}">Dashboard</a>
+    {% with role=request.session.accountType %}
+      {% if role == "CUSTOMER" %}
+        <a href="{% url 'checkout' %}">Buy tickets</a>
+        <a href="{% url 'my_tickets' %}">My tickets</a>
+      {% elif role == "ORGANIZER" %}
+        <a href="{% url 'create_event' %}">Create event</a>
+        <a href="{% url 'dashboard' %}">Dashboard</a>
+      {% elif role == "STAFF" %}
+        <a href="{% url 'gate_checkin' %}">Gate check-in</a>
+      {% endif %}
+      <span class="spacer"></span>
+      {% if role %}
+        <span class="who">{{ request.session.fullName }}<span class="badge">{{ role }}</span></span>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="linkbtn">Logout</button></form>
+      {% else %}
+        <a class="linkbtn" style="text-decoration:none" href="{% url 'login' %}">Login</a>
+      {% endif %}
+    {% endwith %}
   </header>
   <main>
     {% block content %}{% endblock %}

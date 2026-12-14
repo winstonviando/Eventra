@@ -18,6 +18,8 @@ from django.urls import reverse
 from django.utils.http import urlencode
 from django.views.decorators.http import require_http_methods
 
+from core.decorators import STAFF, role_required
+
 STAFF_SQL = """
 SELECT s.staffId AS id, a.fullName AS name, s.role, o.organizationName AS organizer
 FROM Staff s
@@ -58,15 +60,14 @@ def _check_in(code, staff_id):
         return row
 
 
+@role_required([STAFF])
 @require_http_methods(["GET", "POST"])
 def gate_checkin(request):
+    staff_id = request.session["accountId"]  # the logged-in staff member is the one scanning
     if request.method == "POST":
-        staff_id = request.POST.get("staff", "").strip()
         code = request.POST.get("code", "").strip()
 
-        if not staff_id:
-            messages.error(request, "Choose which gate staff member is scanning.")
-        elif not code:
+        if not code:
             messages.error(request, "Enter or scan a ticket code.")
         else:
             try:
@@ -81,14 +82,11 @@ def gate_checkin(request):
                 text = exc.args[1] if len(exc.args) > 1 else str(exc)
                 text = text.removeprefix("Rejected: ")
                 messages.error(request, text[:1].upper() + text[1:])
-        # Post/redirect/get, and keep the same staff member selected for the next scan.
-        target = reverse("gate_checkin")
-        if staff_id:
-            target += "?" + urlencode({"staff": staff_id})
-        return redirect(target)
+        # Post/redirect/get so a refresh cannot scan the same code twice.
+        return redirect(reverse("gate_checkin"))
 
     return render(request, "core/gate_checkin.html", {
-        "staff_list": _rows(STAFF_SQL),
-        "selected_staff": request.GET.get("staff", ""),
+        "staff_list": [s for s in _rows(STAFF_SQL) if s["id"] == staff_id],
+        "selected_staff": staff_id,
         "recent": _rows(RECENT_SQL),
     })

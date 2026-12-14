@@ -23,7 +23,7 @@
 
 {% for m in messages %}<div class="be-msg">{{ m }}</div>{% endfor %}
 
-<div class="be-actions"><a href="{% url 'create_event' %}">+ Create a new event</a></div>
+{% if request.session.accountType == "ORGANIZER" %}<div class="be-actions"><a href="{% url 'create_event' %}">+ Create a new event</a></div>{% endif %}
 
 <form method="get" class="be-filters">
   <label>Category

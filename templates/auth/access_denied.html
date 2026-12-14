@@ -1,0 +1,11 @@
+{% extends "core/base.html" %}
+{% block title %}Access denied{% endblock %}
+{% block content %}
+<div style="max-width:560px;margin:40px auto;border:1px solid #f5c2c0;background:#fdecea;color:#7a1710;border-radius:10px;padding:22px 26px">
+  <h1 style="margin:0 0 8px;font-size:22px">403 &ndash; Access denied</h1>
+  <p style="margin:0 0 6px">Your account ({{ request.session.fullName }}, role <strong>{{ current_role }}</strong>) is not allowed to open this page.</p>
+  <p style="margin:0 0 14px">This page is for: {{ allowed_roles|join:", " }}.</p>
+  <a href="{% url 'browse_events' %}">&larr; Back to Browse Events</a>
+  &nbsp;&middot;&nbsp; <a href="{% url 'login' %}">Log in as another user</a>
+</div>
+{% endblock %}
