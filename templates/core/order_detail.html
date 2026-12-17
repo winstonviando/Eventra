@@ -33,13 +33,13 @@
   <table>
     <thead><tr><th>Event</th><th>Ticket type</th><th class="num">Qty</th><th class="num">Unit price (IDR)</th><th class="num">Subtotal (IDR)</th></tr></thead>
     <tbody>
-    {% for i in order.items %}
+    {% for i in items %}
       <tr>
         <td>{{ i.title }}<br><small>{{ i.start_date|date:"D, d M Y H:i" }}</small></td>
         <td>{{ i.type_name }}</td>
         <td class="num">{{ i.quantity }}</td>
         <td class="num">{{ i.unit_price|floatformat:'0g' }}</td>
-        <td class="num">{% widthratio i.quantity 1 i.unit_price as sub %}{{ sub|floatformat:'0g' }}</td>
+        <td class="num">{{ i.subtotal|floatformat:'0g' }}</td>
       </tr>
     {% endfor %}
       <tr><td colspan="4" class="num"><strong>Total</strong></td><td class="num"><strong>{{ order.total|floatformat:'0g' }}</strong></td></tr>
@@ -55,7 +55,7 @@
     <input type="hidden" name="action" value="pay">
     <label>Payment method
       <select name="method" required>
-        {% for m in payment_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+        {% for m in payment_methods %}<option value="{{ m.method }}">{{ m.method }}</option>{% endfor %}
       </select>
     </label>
     <button type="submit" class="od-btn">Pay IDR {{ order.total|floatformat:'0g' }}</button>
@@ -68,25 +68,25 @@
 </div>
 {% endif %}
 
-{% if order.payment %}
+{% if payment %}
 <div class="od-box">
   <h2>Payment</h2>
   <div>
-    <span class="od-status od-{{ order.payment.status }}">{{ order.payment.status }}</span>
-    {{ order.payment.method }} &middot; IDR {{ order.payment.amount|floatformat:'0g' }}
-    {% if order.payment.ref %}&middot; ref <span class="od-code">{{ order.payment.ref }}</span>{% endif %}
-    {% if order.payment.paid_at %}&middot; paid {{ order.payment.paid_at|date:"d M Y H:i" }}{% endif %}
+    <span class="od-status od-{{ payment.status }}">{{ payment.status }}</span>
+    {{ payment.method }} &middot; IDR {{ payment.amount|floatformat:'0g' }}
+    {% if payment.ref %}&middot; ref <span class="od-code">{{ payment.ref }}</span>{% endif %}
+    {% if payment.paid_at %}&middot; paid {{ payment.paid_at|date:"d M Y H:i" }}{% endif %}
   </div>
 </div>
 {% endif %}
 
-{% if order.tickets %}
+{% if tickets %}
 <div class="od-box">
   <h2>Tickets</h2>
   <table>
     <thead><tr><th>Ticket code</th><th>Attendee</th><th>Status</th></tr></thead>
     <tbody>
-    {% for t in order.tickets %}
+    {% for t in tickets %}
       <tr>
         <td class="od-code">{{ t.code }}</td>
         <td>{{ t.attendee }}</td>

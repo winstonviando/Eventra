@@ -29,23 +29,24 @@
   <label>Event and ticket type
     <select name="type_id" required>
       <option value="">Select a ticket type</option>
-      {% for ev in events %}
-        <optgroup label="{{ ev.title }} &ndash; {{ ev.start|date:'d M Y H:i' }}{% if ev.venue %} &ndash; {{ ev.venue }}{% endif %}">
-          {% for t in ev.types %}
-            <option value="{{ t.id }}" {% if t.remaining == 0 %}disabled{% endif %} {% if selected.type_id == t.id %}selected{% endif %}>
-              {{ t.name }}{% if t.section and t.section != t.name %} ({{ t.section }}){% endif %} &ndash; IDR {{ t.price|floatformat:'0g' }}
+      {% regroup ticket_types by event_id as events %}
+      {% for group in events %}{% with ev=group.list.0 %}
+        <optgroup label="{{ ev.title }} &ndash; {{ ev.start_date|date:'d M Y H:i' }}{% if ev.venue %} &ndash; {{ ev.venue }}{% endif %}">
+          {% for t in group.list %}
+            <option value="{{ t.type_id }}" {% if t.remaining == 0 %}disabled{% endif %} {% if selected.type_id == t.type_id %}selected{% endif %}>
+              {{ t.type_name }}{% if t.show_section %} ({{ t.section }}){% endif %} &ndash; IDR {{ t.price|floatformat:'0g' }}
               &ndash; {% if t.remaining == 0 %}SOLD OUT{% else %}{{ t.remaining }} left, max {{ t.max_per_user }} per customer{% endif %}
             </option>
           {% endfor %}
         </optgroup>
-      {% empty %}
+      {% endwith %}{% empty %}
         <option value="" disabled>No events are on sale right now</option>
       {% endfor %}
     </select>
   </label>
 
   <label>Quantity
-    <input type="number" name="quantity" min="1" value="{{ selected.quantity }}" required>
+    <input type="number" name="quantity" min="1" value="{{ selected.quantity|default:'1' }}" required>
   </label>
 
   <button type="submit">Create order</button>

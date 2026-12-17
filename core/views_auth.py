@@ -1,5 +1,7 @@
 """
-views_auth.py - Login / Logout against the existing MySQL Account table (raw SQL, no ORM).
+views_auth.py - Login / Logout against the existing MySQL Account table (no ORM).
+
+The account is looked up by the stored procedure sp_account_for_login.
 
 Sessions use the signed-cookie backend (settings.SESSION_ENGINE), so nothing is stored in MySQL.
 Seed data stores passwordHash as plain placeholder text (e.g. 'hash_org1'); real Django hashes
@@ -7,11 +9,12 @@ Seed data stores passwordHash as plain placeholder text (e.g. 'hash_org1'); real
 """
 from django.contrib import messages
 from django.contrib.auth.hashers import check_password, identify_hasher
-from django.db import connection
 from django.shortcuts import redirect, render
 from django.utils.crypto import constant_time_compare
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
+
+from core.db import call
 
 HOME_BY_ROLE = {
     "CUSTOMER": "browse_events",
@@ -39,15 +42,8 @@ def _password_ok(raw, stored):
 
 
 def _find_account(email):
-    with connection.cursor() as cur:
-        cur.execute(
-            "SELECT accountId, fullName, passwordHash, accountType FROM Account WHERE email = %s",
-            [email],
-        )
-        row = cur.fetchone()
-    if not row:
-        return None
-    return {"accountId": row[0], "fullName": row[1], "passwordHash": row[2], "accountType": row[3]}
+    rows = call("sp_account_for_login", [email])[0]
+    return rows[0] if rows else None
 
 
 @require_http_methods(["GET", "POST"])

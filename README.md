@@ -13,8 +13,9 @@
 6. [Tech Stack](#tech-stack)
 7. [Database Architecture (14 Tables)](#database-architecture-14-tables)
 8. [Project Structure](#project-structure)
-9. [Setup and Installation](#setup-and-installation)
-10. [Team Members & Division of Work](#team-members--division-of-work)
+9. [Data Processing in MySQL (Views, Triggers, Procedures)](#data-processing-in-mysql-views-triggers-procedures)
+10. [Setup and Installation](#setup-and-installation)
+11. [Team Members & Division of Work](#team-members--division-of-work)
 
 ---
 
@@ -122,9 +123,14 @@ eventra/
 ├── config/                     # Django project settings & root URLs
 │   ├── settings.py
 │   └── urls.py
-├── core/                       # Main ticketing application
+├── core/                       # Main ticketing application (no models, no ORM)
+│   ├── db.py                   # call(): runs CALL sp_...() and returns the result sets
+│   ├── decorators.py           # login check + role-based access control
+│   ├── views_auth.py           # Login / logout
 │   ├── views_events.py         # Event catalog & creation views
-│   ├── views_orders.py         # Checkout, payment & gate check-in views
+│   ├── views_orders.py         # Checkout & payment views
+│   ├── views_gate.py           # Gate check-in view
+│   ├── views_portal.py         # Customer "My Tickets" view
 │   ├── views_analytics.py      # Organizer dashboard & reporting views
 │   └── urls.py
 ├── templates/
@@ -138,17 +144,92 @@ eventra/
 │       └── my_tickets.html     # Customer ticket & order history portal
 ├── sql/
 │   ├── 01_schema.sql           # DDL: All 14 CREATE TABLE statements & constraints
-│   ├── 02_seed.sql             # DML: Sample data across all entities
-│   └── queries.sql             # 10 core transactional, inventory & analytical queries
+│   ├── 02_seed_member2.sql     # DML: categories, venues, organizers, staff, events, ticket types
+│   ├── 02_seed_member3.sql     # DML: customers, orders, payments, tickets, check-ins
+│   ├── 03_views.sql            # Views: dashboard reports, live ticket availability
+│   ├── 04_triggers.sql         # Triggers: business rules (quota, status changes, gate, totals)
+│   ├── queries_member1.sql     # Procedures: create order, pay, check in, cancel (Q1-Q4)
+│   ├── 05_app_procedures.sql   # One stored procedure per page (all page data processing)
+│   ├── queries_member2.sql     # Q5-Q7 (Q5/Q6 read from the views)
+│   └── queries_member3.sql     # Q8-Q10B (read from the views)
+├── init_db.py                  # Rebuilds the database from all files in sql/ (in the right order)
 ├── manage.py
 └── requirements.txt
 ```
 
 ---
 
+## Data Processing in MySQL (Views, Triggers, Procedures)
+
+**All data processing happens in MySQL. No ORM is used** (no Django models or migrations).
+Each page calls stored procedures through `core/db.py` and only renders what they return.
+Validation of form input, parsing of dates and numbers, filters, totals, stock status,
+ownership checks and the messages shown to the user are all done in SQL. The logged-in
+account (from the session) is passed to the procedures, so every page only shows the
+user's own data.
+
+| Page | Procedure (`sql/05_app_procedures.sql` / `queries_member1.sql`) |
+|---|---|
+| Login | `sp_account_for_login(email)` |
+| Dashboard | `sp_dashboard(organizerId)` |
+| Browse Events | `sp_browse_events(category, dateFrom, dateTo)` |
+| Create Event | `sp_event_form_options(organizerId)`, `sp_create_event(organizerId, ...)` |
+| Checkout | `sp_checkout_options(customerId)`, `sp_create_order(customerId, type, qty)` |
+| Order page | `sp_order_access(orderId, customerId)`, `sp_order_detail(orderId)`, `sp_order_action(orderId, customerId, 'pay'/'cancel', method)` |
+| Gate check-in | `sp_gate_page(staffId)`, `sp_check_in(code, staffId)` |
+| My Tickets | `sp_my_tickets(customerId)` |
+
+**Views (`sql/03_views.sql`)**
+
+| View | Used by |
+|---|---|
+| `vw_ticket_availability` | Browse Events, Checkout (remaining = tier quota and section capacity) |
+| `vw_section_occupancy` | Q6 |
+| `vw_event_financial_summary` | Dashboard (Q8), dashboard totals |
+| `vw_ticket_type_rankings` | Dashboard (Q9) |
+| `vw_event_attendance` | Dashboard (Q10A) |
+| `vw_staff_checkins` | Dashboard (Q10B) |
+| `vw_section_sales` | Dashboard |
+| `vw_payment_methods` | Order page, `sp_pay_order` |
+
+Every report view has an `organizerId` column, so the dashboard filter is a plain `WHERE organizerId = ?`.
+
+**Triggers (`sql/04_triggers.sql`)**
+
+| Table | Trigger | Rule |
+|---|---|---|
+| Event | before insert | new DRAFT/PUBLISHED events cannot start in the past |
+| TicketType | before insert/update | section belongs to the event's venue, sales end before the event, quota ≥ tickets held |
+| OrderItem | before insert | order PENDING, event PUBLISHED, sales window open, max per customer, tier quota, section capacity (rows locked: first come, first served) |
+| OrderItem | before update | order lines cannot be changed |
+| OrderItem | after insert/delete | keeps `Order.totalAmount` in sync |
+| Order | before update | PENDING → PAID needs a SUCCESS payment; CANCELLED/EXPIRED are final; no cancel after check-in |
+| Order | after update | PAID: issues one ticket per unit; CANCELLED: cancels tickets, refunds / fails the payment |
+| Payment | before insert/update | SUCCESS amount = order total, `paidAt` set automatically, only SUCCESS can be REFUNDED |
+| Ticket | before update | USED / CANCELLED tickets cannot change status |
+| CheckIn | before insert | single-use gate validation (ticket, event, staff organizer) |
+| CheckIn | after insert | ticket becomes USED |
+
+The stored procedures in `queries_member1.sql` are the transaction entry points (locking and
+ID generation); the triggers enforce the rules, so they also apply to data entered directly
+in MySQL Workbench.
+
+---
+
 ## Setup and Installation
 
-*(Add your local setup commands, environment variables, and database migration steps here.)*
+```bash
+pip install -r requirements.txt
+cp .env.example .env          # fill in your MySQL user and password
+python init_db.py             # builds everything: schema -> seeds -> views -> triggers -> procedures
+python manage.py runserver
+```
+
+`init_db.py` drops and recreates the `eventra` database and runs, in order: `01_schema.sql`,
+`02_seed*.sql`, `03_views.sql`, `04_triggers.sql`, `queries_member1.sql`,
+`05_app_procedures.sql`. The seed data is loaded before the triggers, so historic sample
+rows (past sale windows) are not rejected. If you run the files by hand (e.g. in MySQL
+Workbench), use the same order. Demo logins are listed on the login page.
 
 ---
 

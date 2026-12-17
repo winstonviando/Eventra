@@ -5,8 +5,14 @@ Usage (from the project root, with .env filled in):
     python init_db.py          # asks before dropping an existing 'eventra' database
     python init_db.py --yes    # no prompt
 
-Order: sql/01_schema.sql first (it drops and recreates the database), then every
-sql/02_seed*.sql file in alphabetical order.
+Order (the database is dropped and recreated first):
+    1. sql/01_schema.sql        tables
+    2. sql/02_seed*.sql         sample data (alphabetical order)
+    3. sql/03_views.sql         views used by the Django pages (dashboard, browse, checkout)
+    4. sql/04_triggers.sql      triggers (business rules) + fn_make_id
+    5. sql/queries_member1.sql  stored procedures: create order / pay / cancel / check in
+    6. sql/05_app_procedures.sql one procedure per page (all page data processing)
+Seed data is loaded before the triggers, so historic sample rows are not rejected.
 """
 import glob
 import os
@@ -21,6 +27,12 @@ DB_NAME = os.getenv("MYSQL_DATABASE", "eventra")
 SQL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sql")
 SCHEMA_FILE = os.path.join(SQL_DIR, "01_schema.sql")
 SEED_FILES = sorted(glob.glob(os.path.join(SQL_DIR, "02_seed*.sql")))
+OBJECT_FILES = [
+    os.path.join(SQL_DIR, "03_views.sql"),
+    os.path.join(SQL_DIR, "04_triggers.sql"),
+    os.path.join(SQL_DIR, "queries_member1.sql"),
+    os.path.join(SQL_DIR, "05_app_procedures.sql"),
+]
 
 config = {
     "user": os.getenv("MYSQL_USER", "root"),
@@ -33,30 +45,49 @@ config = {
 def split_statements(script):
     """Split a SQL script into statements.
 
-    Skips '-- ' comment lines and ignores semicolons inside quotes or backticks.
-    (Fine for DDL/DML scripts; it does not support DELIMITER or stored procedures.)
+    Skips '-- ' comment lines and ignores delimiters inside quotes or backticks.
+    Understands the MySQL client's DELIMITER command, so files with triggers,
+    procedures and functions (DELIMITER $$ ... END$$ ... DELIMITER ;) work too.
     """
-    statements, buf, quote = [], [], None
+    statements, buf, quote, delim = [], [], None, ";"
+
+    def flush():
+        stmt = "".join(buf).strip()
+        if stmt:
+            statements.append(stmt)
+        buf.clear()
+
     for line in script.splitlines():
-        if quote is None and line.lstrip().startswith("--"):
+        stripped = line.strip()
+        if quote is None and stripped.upper().startswith("DELIMITER "):
+            flush()
+            delim = stripped.split(None, 1)[1].strip()
             continue
-        for ch in line:
+        if quote is None and stripped.startswith("--") and not buf:
+            continue
+        if quote is None and stripped.startswith("--"):
+            buf.append("\n")
+            continue
+        i = 0
+        while i < len(line):
+            ch = line[i]
             if quote:
                 if ch == quote:
                     quote = None
+                buf.append(ch)
+                i += 1
             elif ch in ("'", '"', "`"):
                 quote = ch
-            elif ch == ";":
-                stmt = "".join(buf).strip()
-                if stmt:
-                    statements.append(stmt)
-                buf = []
-                continue
-            buf.append(ch)
+                buf.append(ch)
+                i += 1
+            elif line.startswith(delim, i):
+                flush()
+                i += len(delim)
+            else:
+                buf.append(ch)
+                i += 1
         buf.append("\n")
-    tail = "".join(buf).strip()
-    if tail:
-        statements.append(tail)
+    flush()
     return statements
 
 
@@ -121,6 +152,8 @@ def main():
         run_sql_file(connection, SCHEMA_FILE)
         for seed in SEED_FILES:
             run_sql_file(connection, seed)
+        for path in OBJECT_FILES:
+            run_sql_file(connection, path)
         print("Database ready.")
     finally:
         connection.close()

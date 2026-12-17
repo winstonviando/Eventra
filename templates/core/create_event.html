@@ -22,7 +22,7 @@
 
 {% if errors %}
 <div class="ce-err"><strong>Please fix the following:</strong>
-  <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+  <ul>{% for e in errors %}<li>{{ e.message }}</li>{% endfor %}</ul></div>
 {% endif %}
 
 <form method="post" class="ce-form" id="event-form">

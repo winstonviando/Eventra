@@ -40,27 +40,28 @@
   <a class="reset" href="{% url 'browse_events' %}">Reset</a>
 </form>
 
-{% for e in events %}
+{% regroup tickets by event_id as events %}
+{% for group in events %}{% with e=group.list.0 %}
   <div class="be-event">
     <h2>{{ e.title }}</h2>
     <div class="be-meta">
       <span class="be-tag">{{ e.category }}</span>
-      {{ e.start|date:"D, d M Y H:i" }} &ndash; {{ e.end|date:"H:i" }}
+      {{ e.start_date|date:"D, d M Y H:i" }} &ndash; {{ e.end_date|date:"H:i" }}
       {% if e.venue %} &middot; {{ e.venue }}, {{ e.city }}{% endif %}
     </div>
     {% if e.description %}<div>{{ e.description }}</div>{% endif %}
     <table>
       <thead><tr><th>Ticket type</th><th>Section</th><th class="num">Price (IDR)</th><th class="num">Remaining</th><th>Status</th></tr></thead>
       <tbody>
-      {% for t in e.tickets %}
+      {% for t in group.list %}
         <tr>
-          <td>{{ t.name }}</td>
+          <td>{{ t.type_name }}</td>
           <td>{{ t.section|default:"General admission" }}</td>
           <td class="num">{{ t.price|floatformat:0 }}</td>
           <td class="num">{{ t.remaining }} / {{ t.quota }}</td>
           <td>
-            {% if t.sold_out %}<span class="be-out">Sold out</span>
-            {% elif t.low %}<span class="be-low">Almost sold out</span>
+            {% if t.availability == "SOLD_OUT" %}<span class="be-out">Sold out</span>
+            {% elif t.availability == "LOW" %}<span class="be-low">Almost sold out</span>
             {% else %}<span class="be-ok">Available</span>{% endif %}
           </td>
         </tr>
@@ -68,7 +69,7 @@
       </tbody>
     </table>
   </div>
-{% empty %}
+{% endwith %}{% empty %}
   <p>No events match your filters.</p>
 {% endfor %}
 {% endblock %}

@@ -2,8 +2,9 @@
 Django settings for Eventra (MySQL only).
 
 Database credentials come from a local .env file (never committed). Copy .env.example to .env.
-The schema is hand-written SQL (sql/01_schema.sql), so there are no Django models/migrations
-for the 14 tables: views use raw SQL through django.db.connection.
+No ORM: there are no Django models or migrations. The schema is hand-written SQL
+(sql/01_schema.sql) and every page only CALLs a stored procedure (see core/db.py);
+all data processing happens in MySQL (views, triggers and stored procedures in sql/).
 """
 import os
 from pathlib import Path
@@ -78,4 +79,3 @@ TIME_ZONE = "Asia/Jakarta"
 USE_TZ = False  # the schema uses naive DATETIME columns
 
 STATIC_URL = "static/"
-DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
