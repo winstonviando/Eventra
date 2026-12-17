@@ -18,6 +18,8 @@ from django.db import connection, transaction
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
+from core.decorators import ORGANIZER, role_required
+
 LOW_STOCK_THRESHOLD = 10  # show "Almost sold out" at or below this many tickets
 
 
@@ -164,16 +166,21 @@ def _empty_tier():
             "sale_end": "", "max_per_user": "4"}
 
 
+@role_required([ORGANIZER])
 @require_http_methods(["GET", "POST"])
 def create_event(request):
+    organizer_id = request.session["accountId"]
     ctx = _form_options()
+    # An organizer can only create events for their own organization.
+    ctx["organizers"] = [o for o in ctx["organizers"] if str(o["id"]) == organizer_id]
     if request.method == "GET":
-        ctx.update({"form": {"status": "DRAFT"}, "tiers": [_empty_tier()], "errors": []})
+        ctx.update({"form": {"status": "DRAFT", "organizer": organizer_id}, "tiers": [_empty_tier()], "errors": []})
         return render(request, "core/create_event.html", ctx)
 
     p = request.POST
     form = {k: p.get(k, "").strip() for k in
             ("organizer", "category", "venue", "title", "description", "start", "end", "status")}
+    form["organizer"] = organizer_id  # never trust the posted organizer
     tiers = [
         {"name": n.strip(), "section": s.strip(), "price": pr.strip(), "quota": q.strip(),
          "sale_start": ss.strip(), "sale_end": se.strip(), "max_per_user": m.strip()}

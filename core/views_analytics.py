@@ -2,6 +2,8 @@
 from pathlib import Path
 from django.shortcuts import render
 from django.db import connection
+
+from core.decorators import ORGANIZER, role_required
 import sqlparse
 
 
@@ -101,11 +103,13 @@ def get_section_sales():
 
 
 
+@role_required([ORGANIZER])
 def dashboard(request):
     context = get_analytics()
     context["section_sales"] = get_section_sales()
 
-    selected_organizer = request.GET.get("organizer", "").strip()
+    # An organizer only sees their own organization's analytics.
+    selected_organizer = request.session["accountId"]
 
     with connection.cursor() as cursor:
         cursor.execute("""
@@ -119,6 +123,8 @@ def dashboard(request):
             for row in cursor.fetchall()
         ]
 
+    context["organizers"] = [o for o in context["organizers"] if o["id"] == selected_organizer]
+    context["own_only"] = True
     context["selected_organizer"] = selected_organizer
 
     if selected_organizer:

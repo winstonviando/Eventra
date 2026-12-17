@@ -19,6 +19,8 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
+from core.decorators import CUSTOMER, role_required
+
 # Same labels as the Member 3 seed data, plus QRIS, so reports group payments under one name.
 PAYMENT_METHODS = ["Bank Transfer", "E-Wallet", "Credit Card", "QRIS"]
 
@@ -105,10 +107,12 @@ def _open_ticket_types():
     return list(events.values())
 
 
+@role_required([CUSTOMER])
 @require_http_methods(["GET", "POST"])
 def checkout(request):
+    customer_id = request.session["accountId"]
     selected = {
-        "customer": request.POST.get("customer", ""),
+        "customer": customer_id,
         "type_id": request.POST.get("type_id", ""),
         "quantity": request.POST.get("quantity", "1"),
     }
@@ -118,8 +122,8 @@ def checkout(request):
             qty = int(selected["quantity"])
         except ValueError:
             qty = 0
-        if not selected["customer"] or not selected["type_id"]:
-            messages.error(request, "Please choose a customer and a ticket type.")
+        if not selected["type_id"]:
+            messages.error(request, "Please choose a ticket type.")
         elif qty < 1:
             messages.error(request, "Quantity must be a whole number of at least 1.")
         else:
@@ -134,7 +138,8 @@ def checkout(request):
     context = {
         "customers": _rows(
             "SELECT a.accountId AS id, a.fullName AS name, a.email "
-            "FROM Customer c JOIN Account a ON a.accountId = c.customerId ORDER BY a.fullName"
+            "FROM Customer c JOIN Account a ON a.accountId = c.customerId WHERE c.customerId = %s",
+            [customer_id],
         ),
         "events": _open_ticket_types(),
         "selected": selected,
@@ -147,8 +152,8 @@ def checkout(request):
 # ----------------------------------------------------------------------------
 def _load_order(order_id):
     orders = _rows(
-        "SELECT o.orderId AS order_id, o.status, o.orderDate AS order_date, o.totalAmount AS total, "
-        "       a.fullName AS customer, a.email "
+        "SELECT o.orderId AS order_id, o.customerId AS customer_id, o.status, o.orderDate AS order_date, "
+        "       o.totalAmount AS total, a.fullName AS customer, a.email "
         "FROM `Order` o JOIN Account a ON a.accountId = o.customerId WHERE o.orderId = %s",
         [order_id],
     )
@@ -179,8 +184,19 @@ def _load_order(order_id):
     return order
 
 
+@role_required([CUSTOMER])
 @require_http_methods(["GET", "POST"])
 def order_detail(request, order_id):
+    # A customer may only open, pay or cancel their own orders.
+    owner = _rows("SELECT customerId FROM `Order` WHERE orderId = %s", [order_id])
+    if not owner:
+        raise Http404("Order not found")
+    if owner[0]["customerId"] != request.session["accountId"]:
+        return render(request, "auth/access_denied.html", {
+            "allowed_roles": ["the customer who placed this order"],
+            "current_role": request.session.get("accountType"),
+        }, status=403)
+
     if request.method == "POST":
         action = request.POST.get("action", "")
         try:

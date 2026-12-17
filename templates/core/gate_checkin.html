@@ -28,11 +28,8 @@
 <form method="post" class="gt-box">
   {% csrf_token %}
   <label>Gate staff
-    <select name="staff" required>
-      <option value="">Select staff member</option>
-      {% for s in staff_list %}
-        <option value="{{ s.id }}" {% if selected_staff == s.id %}selected{% endif %}>{{ s.name }} &ndash; {{ s.role }} ({{ s.organizer }})</option>
-      {% endfor %}
+    <select disabled>
+      {% for s in staff_list %}<option>{{ s.name }} &ndash; {{ s.role }} ({{ s.organizer }})</option>{% endfor %}
     </select>
   </label>
   <label>Ticket code

@@ -21,11 +21,8 @@
 <form method="post" class="co-box">
   {% csrf_token %}
   <label>Customer
-    <select name="customer" required>
-      <option value="">Select a customer</option>
-      {% for c in customers %}
-        <option value="{{ c.id }}" {% if selected.customer == c.id %}selected{% endif %}>{{ c.name }} ({{ c.email }})</option>
-      {% endfor %}
+    <select disabled>
+      {% for c in customers %}<option>{{ c.name }} ({{ c.email }})</option>{% endfor %}
     </select>
   </label>
 

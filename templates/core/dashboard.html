@@ -89,7 +89,7 @@
         <select name="organizer" id="organizer"
                 style="padding: 10px; border: 1px solid #ccc; border-radius: 6px; margin: 0 10px;">
 
-            <option value="">All organizers</option>
+            {% if not own_only %}<option value="">All organizers</option>{% endif %}
 
             {% for organizer in organizers %}
                 <option value="{{ organizer.id }}"

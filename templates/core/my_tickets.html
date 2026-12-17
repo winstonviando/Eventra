@@ -1,0 +1,46 @@
+{% extends "core/base.html" %}
+{% block title %}My tickets{% endblock %}
+{% block content %}
+<style>
+  .mt-box{border:1px solid #ddd;border-radius:10px;padding:16px 20px;background:#fff;margin-bottom:18px}
+  .mt-tbl{width:100%;border-collapse:collapse;font-size:14px}
+  .mt-tbl th,.mt-tbl td{text-align:left;padding:7px 8px;border-top:1px solid #eee}
+  .mt-code{font-family:ui-monospace,Consolas,monospace;font-weight:600}
+</style>
+
+<h1>My tickets</h1>
+
+<div class="mt-box">
+  <h2 style="margin:0 0 10px;font-size:18px">Tickets</h2>
+  <table class="mt-tbl">
+    <thead><tr><th>Event</th><th>Date</th><th>Type</th><th>Code</th><th>Attendee</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for t in tickets %}
+      <tr>
+        <td>{{ t.title }}</td><td>{{ t.start_date|date:"d M Y H:i" }}</td><td>{{ t.type_name }}</td>
+        <td class="mt-code">{{ t.code }}</td><td>{{ t.attendee }}</td><td>{{ t.status }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6">You have no tickets yet. <a href="{% url 'checkout' %}">Buy tickets</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="mt-box">
+  <h2 style="margin:0 0 10px;font-size:18px">My orders</h2>
+  <table class="mt-tbl">
+    <thead><tr><th>Order</th><th>Date</th><th>Total (IDR)</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for o in orders %}
+      <tr>
+        <td><a href="{% url 'order_detail' order_id=o.order_id %}">{{ o.order_id }}</a></td>
+        <td>{{ o.order_date|date:"d M Y H:i" }}</td><td>{{ o.total|floatformat:"0g" }}</td><td>{{ o.status }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="4">No orders yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

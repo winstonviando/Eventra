@@ -25,10 +25,16 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",  # signed-cookie sessions (login)
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
 ]
+
+# Login sessions live in a signed cookie: no django_session table, no auth_* tables.
+SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_AGE = 60 * 60 * 8  # 8 hours
 
 # Flash messages are kept in a cookie, so no django_session table is needed.
 MESSAGE_STORAGE = "django.contrib.messages.storage.cookie.CookieStorage"
