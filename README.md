@@ -73,6 +73,11 @@ The relational schema is normalized to **Third Normal Form (3NF)** to eliminate 
 
 ---
 
+### Design Documents
+
+* [Entity Relationship Diagram (ERD)](ERD%20and%20Normalization/Eventra_ERD.jpeg)
+* [Normalization: UNF to 3NF (Excel)](ERD%20and%20Normalization/Eventra_Normalization.xlsx)
+
 ## Project Structure
 
 ```text
