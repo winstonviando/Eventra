@@ -109,7 +109,7 @@ eventra/
 ├── manage.py
 └── requirements.txt
 
----
+```
 
 ## Views & Triggers
 
