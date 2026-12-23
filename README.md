@@ -47,7 +47,7 @@ All user roles inherit shared authentication and profile attributes from the `Ac
 ## Tech Stack
 
 * **Backend:** Python 3, Django
-* **Database:** MySQL / PostgreSQL (Relational SQL with 3NF Normalization, Constraints & Transactions)
+* **Database:** MySQL 8.0
 * **Frontend:** HTML5, CSS3, JavaScript (Django Templates)
 
 ---
@@ -162,6 +162,13 @@ The stored procedures in `queries_member1.sql` are the transaction entry points 
 ID generation); the triggers enforce the rules, so they also apply to data entered directly
 in MySQL Workbench.
 
-**Setup:** `python init_db.py` rebuilds everything in this order: schema → seeds → views →
-triggers → `queries_member1.sql` → `05_app_procedures.sql`. The seed data is loaded before the triggers, so historic sample rows
-(past sale windows) are not rejected. If you run the files by hand, use the same order.
+## Setup and Installation
+
+Requires Python 3.10+ and MySQL 8.0.
+
+1. Install the dependencies: `pip install -r requirements.txt`
+2. Copy `.env.example` to `.env` and fill in your MySQL username and password.
+3. Build the database: `python init_db.py` (this drops and recreates the `eventra` database)
+4. Start the app: `python manage.py runserver`, then open http://127.0.0.1:8000/
+
+Demo accounts for each role are listed on the login page.
